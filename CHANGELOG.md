@@ -12,6 +12,9 @@ joules is published on PyPI as [landauer-gap](https://pypi.org/project/landauer-
     corrected with `usage.prompt_tokens`, minus cached tokens, when the response ends.
   - Receipts carry `split`, `weights` and `work`, and a `basis` that states the method.
   - The default stays `--split equal`, with unchanged receipts (plus `"split": "equal"`).
+  - `--split tokens` needs `--prefill-weight`: your own measured number, or a preset measured on a stated setup
+    (`a100-qwen3-0.6b-c16` 0.0766, `a100-qwen3-0.6b-c1` 0.00113). There is no default, because the weight changes about
+    70x with load. Without one, the proxy says so in one line and how to calibrate, then stops before measuring.
   - Every interval's energy is still shared out in full.
 - **`joules proxy --calibrate --model M`** measures the prefill weight on your machine: the energy per prompt token
   over the energy per output token, above idle, from three sets of requests sent straight to the engine.

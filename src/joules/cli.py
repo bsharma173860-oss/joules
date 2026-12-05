@@ -1027,6 +1027,16 @@ def _track_many(a, reports: list) -> int:
 # ---------------------------------------------------------------- joules proxy
 def cmd_proxy(a) -> int:
     from . import proxy
+    weight, weight_from = None, None
+    if a.split == "tokens" and not a.calibrate:  # checked before any measuring starts
+        if a.prefill_weight is None:
+            print(f"joules proxy: {proxy.UNCALIBRATED}", file=sys.stderr)
+            return 2
+        try:
+            weight, weight_from = proxy.prefill_weight_arg(a.prefill_weight)
+        except ValueError as e:
+            print(f"joules proxy: {e}", file=sys.stderr)
+            return 2
     d, idle = _setup(a)
     if not d.meters:
         for n in d.notes:
@@ -1046,8 +1056,7 @@ def cmd_proxy(a) -> int:
     try:
         srv = proxy.ProxyServer((a.host, a.port), a.upstream, d.meters, idle_w=sum(idle.values()) if idle else None,
                                 price=a.price, g_per_kwh=ci_, pue=a.pue, interval=a.interval, log=log,
-                                split=a.split, prefill_weight=1.0 if a.prefill_weight is None else a.prefill_weight,
-                                prefill_weight_from="default, not calibrated" if a.prefill_weight is None else "given")
+                                split=a.split, prefill_weight=weight, prefill_weight_from=weight_from or "given")
     except (OSError, ValueError) as e:
         d.close()
         print(f"joules proxy: {e}", file=sys.stderr)
@@ -1069,9 +1078,7 @@ def cmd_proxy(a) -> int:
     print(f"{bold('joules proxy')} {here} → {a.upstream}", file=sys.stderr)
     print(f"  measuring: {', '.join(m.name for m in d.meters)}", file=sys.stderr)
     if a.split == "tokens":
-        w = 1.0 if a.prefill_weight is None else a.prefill_weight
-        print(f"  energy split by tokens: a prompt token counts {w:g} of an output token"
-              + (" (default, not calibrated: measure yours with --calibrate)" if a.prefill_weight is None else ""), file=sys.stderr)
+        print(f"  energy split by tokens: a prompt token counts {weight:g} of an output token ({weight_from})", file=sys.stderr)
     print(f"  point your client here: Ollama {accent(here)} · OpenAI-compatible base_url {accent(here + '/v1')}", file=sys.stderr)
     print(f"  receipts {here}/joules/receipts · Prometheus {here}/joules/metrics" + (f" · tracking to project {a.track}" if a.track else ""), file=sys.stderr)
     for n in d.notes:
@@ -1763,9 +1770,10 @@ def build_parser() -> argparse.ArgumentParser:
     px.add_argument("--split", choices=["equal", "tokens"], default="equal",
                     help="how each interval's energy is shared between requests running at the same time: equally "
                          "(default), or by each request's tokens in it (see --prefill-weight)")
-    px.add_argument("--prefill-weight", type=float, default=None, metavar="W",
-                    help="with --split tokens: the energy of one prompt token relative to one output token "
-                         "(default 1.0, not calibrated; measure yours with --calibrate)")
+    px.add_argument("--prefill-weight", default=None, metavar="W",
+                    help="with --split tokens (needed there): the energy of one prompt token relative to one output "
+                         "token, measured with --calibrate on your own model and load, or a preset: "
+                         "a100-qwen3-0.6b-c16 (0.0766), a100-qwen3-0.6b-c1 (0.00113)")
     cal = px.add_argument_group("calibration (--calibrate measures --prefill-weight on this machine, then exits)")
     cal.add_argument("--calibrate", action="store_true", help="measure the prefill weight against --upstream and print it")
     cal.add_argument("--model", help="the model name the server serves (needed for --calibrate)")

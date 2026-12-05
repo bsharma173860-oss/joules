@@ -44,7 +44,30 @@ EXPOSE = "X-Energy-Joules, X-Energy-Joules-Above-Idle, X-Energy-Joules-Per-Token
 # ---------------------------------------------------------------- attribution
 EQUAL_BASIS = "measured device energy, shared equally between requests running at the same time"
 SPLITS = ("equal", "tokens")
-DEFAULT_PREFILL_WEIGHT = 1.0
+# The prefill weight swings ~70x with load (A100, 1 vs 16 requests in flight), so there is no default: a measured
+# value (--calibrate on your own model and load) or a named preset measured on a stated setup.
+PREFILL_PRESETS = {
+    "a100-qwen3-0.6b-c16": (0.0766, "A100 80GB PCIe, vLLM 0.33.0, Qwen3-0.6B, 16 requests in flight (measured 1 Dec 2026)"),
+    "a100-qwen3-0.6b-c1": (0.00113, "A100 80GB PCIe, vLLM 0.33.0, Qwen3-0.6B, 1 request at a time (measured 1 Dec 2026)"),
+}
+UNCALIBRATED = ("--split tokens needs a measured prefill weight, and joules does not guess one: it changes about 70x "
+                "with load. Measure yours with `joules proxy --upstream URL --calibrate --model M --concurrency N` and "
+                "pass --prefill-weight W, or use a preset measured on a stated setup: "
+                + ", ".join(PREFILL_PRESETS) + ".")
+
+
+def prefill_weight_arg(v: str) -> tuple[float, str]:
+    """--prefill-weight: a number (from your own --calibrate) or a preset name. Returns (weight, where it came from)."""
+    if v in PREFILL_PRESETS:
+        w, label = PREFILL_PRESETS[v]
+        return w, f"preset {v}: {label}"
+    try:
+        w = float(v)
+    except ValueError:
+        raise ValueError(f"--prefill-weight: a number, or one of the presets {', '.join(PREFILL_PRESETS)} (got {v!r})") from None
+    if not w >= 0:
+        raise ValueError("--prefill-weight must be 0 or more")
+    return w, "given"
 SETTLE_AFTER_S = 30.0  # an interval waits at most this long for a request's prefill to end before it is shared on estimates
 
 
@@ -72,10 +95,12 @@ class Ledger:
     """
 
     def __init__(self, meters: list[Meter], idle_w: float | None = None, split: str = "equal",
-                 prefill_weight: float = DEFAULT_PREFILL_WEIGHT, settle_after: float = SETTLE_AFTER_S):
+                 prefill_weight: float | None = None, settle_after: float = SETTLE_AFTER_S):
         if split not in SPLITS:
             raise ValueError(f"split must be one of {', '.join(SPLITS)}")
-        if prefill_weight < 0:
+        if split == "tokens" and prefill_weight is None:
+            raise ValueError(UNCALIBRATED)
+        if prefill_weight is not None and prefill_weight < 0:
             raise ValueError("--prefill-weight must be 0 or more")
         self.meters = meters
         self.idle_w = idle_w
@@ -342,7 +367,7 @@ def prompt_estimate(j: dict) -> int | None:
 # ---------------------------------------------------------------- server
 class ProxyServer(LocalHTTPServer):
     def __init__(self, addr, upstream: str, meters: list[Meter], idle_w=None, price=0.10, g_per_kwh=370.0, pue=1.0,
-                 interval=0.1, timeout=600.0, log=None, keep=1000, split="equal", prefill_weight=DEFAULT_PREFILL_WEIGHT,
+                 interval=0.1, timeout=600.0, log=None, keep=1000, split="equal", prefill_weight=None,
                  prefill_weight_from="given"):
         super().__init__(addr, Handler)
         self.upstream = urllib.parse.urlsplit(upstream.rstrip("/"))

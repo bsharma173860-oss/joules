@@ -163,7 +163,7 @@ class LedgerSplit(unittest.TestCase):
         self.assertEqual(res[9_990]["prompt_source"], "usage minus cached")
 
     def test_old_intervals_are_shared_on_estimates(self):
-        L = proxy.Ledger([Watts(100)], split="tokens", settle_after=1.0)
+        L = proxy.Ledger([Watts(100)], split="tokens", prefill_weight=1.0, settle_after=1.0)
         L.begin("p", 500, "test"); L.streaming("p", True)   # stays in prefill
         for _ in range(30):
             self.tick(L)
@@ -176,6 +176,48 @@ class LedgerSplit(unittest.TestCase):
             proxy.Ledger([Watts(1)], split="mystery")
         with self.assertRaises(ValueError):
             proxy.Ledger([Watts(1)], split="tokens", prefill_weight=-1)
+
+    def test_no_silent_prefill_weight(self):
+        with self.assertRaises(ValueError) as c:
+            proxy.Ledger([Watts(1)], split="tokens")          # tokens split without a measured weight: refused
+        self.assertIn("--calibrate", str(c.exception))
+        proxy.Ledger([Watts(1)])                              # the equal split needs none
+
+    def test_prefill_weight_presets_and_numbers(self):
+        w, src = proxy.prefill_weight_arg("a100-qwen3-0.6b-c16")
+        self.assertEqual(w, 0.0766)
+        for part in ("A100", "vLLM 0.33.0", "Qwen3-0.6B", "16 requests in flight"):
+            self.assertIn(part, src)
+        self.assertEqual(proxy.prefill_weight_arg("a100-qwen3-0.6b-c1")[0], 0.00113)
+        self.assertEqual(proxy.prefill_weight_arg("0.05"), (0.05, "given"))
+        for bad in ("h100-whatever", "-1", "nan"):
+            with self.assertRaises(ValueError):
+                proxy.prefill_weight_arg(bad)
+
+
+class CommandLine(unittest.TestCase):
+    def run_cli(self, *args):
+        import contextlib, io
+        from joules import cli
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), mock.patch.object(cli, "_setup", side_effect=AssertionError("measured")):
+            try:
+                rc = cli.main(["proxy", "--upstream", "http://127.0.0.1:9", *args])
+            except SystemExit as e:
+                rc = e.code
+        return rc, err.getvalue()
+
+    def test_tokens_split_without_a_weight_says_so_and_stops(self):
+        rc, err = self.run_cli("--split", "tokens")
+        self.assertEqual(rc, 2)
+        self.assertIn("needs a measured prefill weight", err)
+        self.assertIn("a100-qwen3-0.6b-c16", err)
+        self.assertEqual(err.strip().count("\n"), 0)        # one line
+
+    def test_unknown_preset_is_refused_before_measuring(self):
+        rc, err = self.run_cli("--split", "tokens", "--prefill-weight", "mystery")
+        self.assertEqual(rc, 2)
+        self.assertIn("presets", err)
 
 
 # ---------------------------------------------------------------- through the proxy, with a stand-in engine

@@ -279,6 +279,9 @@ the method in words (`basis`).
 joules proxy --upstream http://localhost:8000 --split tokens --prefill-weight 0.05 --subtract-idle 5
 ```
 
+`--split tokens` needs `--prefill-weight`: a number you measured, or a preset. There is no default, because the
+weight is a measurement.
+
 **Calibrating `--prefill-weight` on your own GPU.** The weight is the energy of one prompt token relative to one output
 token. It depends on the GPU, model, engine and load: prefill is compute-bound, and decode is memory-bound and gets
 cheaper per token as more requests share a batch. So measure it where you serve:
@@ -296,10 +299,17 @@ The weight is the energy per extra prompt token divided by the energy per extra 
 text, so no prefix cache helps, and output length is fixed with `ignore_eos`. Use the `--concurrency` you usually run
 at.
 
-The default is 1.0 (a prompt token costs as much as an output token). It is not a measurement, and receipts say
-`"prefill_token_from": "default, not calibrated"`. As a reference, one CPU measurement:
-- SGLang on 4 CPU cores, Qwen3-0.6B, one request at a time: about 0.01.
-- That was with a simulated meter, so it is a time ratio, not energy.
+**The weight swings about 70x with load,** so calibrate on your own model and at your own load. As measured on an
+A100 80GB PCIe with vLLM 0.33.0 and Qwen3-0.6B (1 Dec 2026):
+
+| Load | Prefill weight | Preset |
+|---|---|---|
+| 1 request at a time | 0.00113 | `--prefill-weight a100-qwen3-0.6b-c1` |
+| 16 requests in flight | 0.0766 | `--prefill-weight a100-qwen3-0.6b-c16` |
+
+A preset is only right for that setup. Receipts record what was used, e.g. `"prefill_token_from": "preset
+a100-qwen3-0.6b-c16: A100 80GB PCIe, vLLM 0.33.0, Qwen3-0.6B, 16 requests in flight (measured 1 Dec 2026)"`, or
+`"given"` for your own number.
 
 **Limits.**
 - The proxy sees tokens, not GPU kernels. Attention cost grows with context length, cached prefixes cost little to
