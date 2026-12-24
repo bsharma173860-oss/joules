@@ -1,0 +1,66 @@
+{
+ "method_version": "1",
+ "gpu": "NVIDIA GeForce RTX 4090",
+ "driver": "595.112.13",
+ "model": "Qwen/Qwen3-0.6B",
+ "precision": "bf16",
+ "engine": "vLLM 0.33.0",
+ "input_tokens": 512,
+ "output_tokens": 256,
+ "loads": {
+  "single": {
+   "concurrency": 1,
+   "requests": 20
+  },
+  "batch16": {
+   "concurrency": 16,
+   "requests": 160
+  }
+ },
+ "windows": {
+  "single": [
+   1797986044.435569,
+   1797986058.341462
+  ],
+  "batch16": [
+   1797986063.591775,
+   1797986076.5890694
+  ]
+ },
+ "idle": [
+  1797986013.9351027,
+  1797986044.185399
+ ],
+ "idle_w": 19.63,
+ "results": {
+  "single": {
+   "requests": 20,
+   "failed": 0,
+   "output_tokens": 5120,
+   "window_s": 13.906,
+   "gpu_j": 2652.9,
+   "j_per_token": 0.51814,
+   "j_per_token_above_idle": 0.46483,
+   "tokens_per_s": 368.19,
+   "avg_w": 190.8,
+   "ttft_p50_s": 0.0398
+  },
+  "batch16": {
+   "requests": 160,
+   "failed": 0,
+   "output_tokens": 40960,
+   "window_s": 12.997,
+   "gpu_j": 2801.29,
+   "j_per_token": 0.06839,
+   "j_per_token_above_idle": 0.06216,
+   "tokens_per_s": 3151.43,
+   "avg_w": 215.5,
+   "ttft_p50_s": 0.1794
+  }
+ },
+ "joules": "0.8.3",
+ "meter": "nvml counter",
+ "submitter": "WattOps",
+ "date": "2026-12-23",
+ "credit_ok": true
+}
