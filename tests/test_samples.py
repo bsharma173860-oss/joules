@@ -71,7 +71,7 @@ class Window(unittest.TestCase):
         self.addCleanup(shutil.rmtree, d)
         p = os.path.join(d, "s.csv")
         for cut in ("3,G,", "3,G,9", "3"):   # (cut off mid-line, even inside the energy)
-            Path(p).write_text("unix_time,device,energy_j,power_w\r\n1,G,0,5\r\n2,G,10,5\r\n" + cut)
+            Path(p).write_bytes(("unix_time,device,energy_j,power_w\r\n1,G,0,5\r\n2,G,10,5\r\n" + cut).encode())   # (exact bytes: write_text adds \r on Windows)
             self.assertEqual(samples.read_samples(p), {"G": [[(1.0, 0.0), (2.0, 10.0)]]})
         Path(p).write_text("unix_time,device,energy_j,power_w\n1,G,x,5\n2,G,1,5\n")
         with self.assertRaises(ValueError):
@@ -111,6 +111,13 @@ class Log(unittest.TestCase):
         self.assertEqual([e for _, e in rows], [0.0, 40.0, 120.0])
         self.assertAlmostEqual(samples.window({"GPU 0": [rows]}, t0 + 0.5, t0 + 2.5)["totals"]["energy_j"], 80.0, delta=0.1)
         self.assertEqual(notes, [])
+
+
+def slew(expected_j: float) -> float:
+    """Tolerance for energy vs power x wall-clock duration. Energy is integrated over the monotonic clock while sample
+    times are wall clock; when the system is slewing its wall clock (up to 500 ppm, e.g. a CI VM just after boot) the
+    two differ by up to 0.05%. Seen on GitHub's macOS runners: exactly 0.0500% low."""
+    return 0.01 + expected_j * 0.001
 
 
 @unittest.skipUnless(shutil.which("gcc") and os.name == "posix", "needs gcc (to build the stand-in NVIDIA library)")
@@ -154,7 +161,7 @@ class EndToEnd(unittest.TestCase):
         p, run = self.run_j(self.laptop, self.STEP)
         t1, t2 = self.times()
         r = self.window("--start", t1, "--end", t2)
-        self.assertAlmostEqual(r["totals"]["energy_j"], 45 * r["duration_s"], delta=0.01)   # 45 W, exactly
+        self.assertAlmostEqual(r["totals"]["energy_j"], 45 * r["duration_s"], delta=slew(45 * r["duration_s"]))   # 45 W, exactly
         rows, = samples.read_samples(os.path.join(self.d, "s.csv"))[LAPTOP]
         self.assertAlmostEqual(rows[-1][1], run["devices"][0]["energy_j"], places=4)   # (the file ends with the run)
         self.assertAlmostEqual(rows[-1][0] - rows[0][0], run["duration_s"], delta=0.01)
@@ -166,13 +173,13 @@ class EndToEnd(unittest.TestCase):
         r = self.window("--start", t1, "--end", t2)
         by = {d["name"]: d["energy_j"] for d in r["devices"]}
         self.assertAlmostEqual(by["GPU 0 NVIDIA H100 80GB HBM3"], 650 * r["duration_s"], delta=0.65)   # counter, 1 mJ steps
-        self.assertAlmostEqual(by["GPU 1 Tesla T4"], 300 * r["duration_s"], delta=0.01)
+        self.assertAlmostEqual(by["GPU 1 Tesla T4"], 300 * r["duration_s"], delta=slew(300 * r["duration_s"]))
 
     def test_failed_reads_in_the_middle(self):
         p, run = self.run_j(self.laptop, self.STEP, FAKE_NVML_FAIL_EVERY="3")
         t1, t2 = self.times()
         r = self.window("--start", t1, "--end", t2)
-        self.assertAlmostEqual(r["totals"]["energy_j"], 45 * r["duration_s"], delta=0.01)
+        self.assertAlmostEqual(r["totals"]["energy_j"], 45 * r["duration_s"], delta=slew(45 * r["duration_s"]))
         rows, = samples.read_samples(os.path.join(self.d, "s.csv"))[LAPTOP]
         gaps = [b[0] - a[0] for a, b in zip(rows, rows[1:])]
         self.assertGreater(max(gaps), 0.15)   # (a failed read: no row, the next one spans the gap)
@@ -191,7 +198,7 @@ class EndToEnd(unittest.TestCase):
         t1, t2 = self.times()
         r = self.window("--start", t1, "--end", t2, "--run", os.path.join(self.d, "run.json"))
         self.assertAlmostEqual(r["devices"][0]["idle_w"], 10.0)
-        self.assertAlmostEqual(r["totals"]["above_idle_j"], 35 * r["duration_s"], delta=0.01)
+        self.assertAlmostEqual(r["totals"]["above_idle_j"], 35 * r["duration_s"], delta=slew(45 * r["duration_s"]))
 
     def test_clear_errors(self):
         self.run_j(self.laptop, "sleep 0.3")

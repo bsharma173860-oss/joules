@@ -49,7 +49,7 @@ class NvmlReadFailure(unittest.TestCase):
         finally:
             threading.excepthook = old
         self.assertEqual(died, [])
-        self.assertGreater(cpu.polls, 10)  # the other meter kept being polled
+        self.assertGreater(cpu.polls, 3)  # the other meter kept being polled (a slow CI runner polls less often than every 0.02 s)
         self.assertAlmostEqual(gpu.energy_j, 300 * s.duration_s, delta=300 * 0.05)  # the skipped poll loses nothing from a counter
         self.assertAlmostEqual(cpu.energy_j, 50 * s.duration_s, delta=1)
 

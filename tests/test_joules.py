@@ -2584,8 +2584,10 @@ class LibraryApi(unittest.TestCase):
             self.assertEqual((r["project"], r["label"], r["kind"], r["simulated"], r["g_per_kwh"], r["price_per_kwh"]), ("hst-study", "incremental vs full", "run", True, 250, 0.2))
             self.assertGreaterEqual(r["energy_j"], whole["energy_j"]); self.assertAlmostEqual(r["co2_g"], r["energy_j"] / 3.6e6 * 250, delta=1e-9)
             names = [p["name"] for p in r["phases"]]
-            self.assertEqual(names, ["full recompute", "incremental update"])  # the biggest energy first
-            inc = r["phases"][1]
+            self.assertEqual(sorted(names), ["full recompute", "incremental update"])
+            energies = [p["energy_j"] for p in r["phases"]]
+            self.assertEqual(energies, sorted(energies, reverse=True))  # the biggest energy first
+            inc = next(p for p in r["phases"] if p["name"] == "incremental update")
             self.assertEqual(inc["count"], 3); self.assertAlmostEqual(inc["avg_w"], 250, delta=1e-6)
             self.assertEqual(set(inc), {"name", "count", "energy_j", "duration_s", "median_j", "median_s", "avg_w", "spread_pct"})
             self.assertIn("session saved to project hst-study", err.getvalue()); self.assertIn("#/track?run=77", err.getvalue())

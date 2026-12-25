@@ -15,6 +15,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from validate_row import check  # noqa: E402
 
 
+# Each GPU model's maximum board power (W). A row measured below it says so in its note, because a power cap changes
+# J/token and speed (e.g. a cloud running an H100 NVL at 310 W).
+MAX_POWER_W = {"NVIDIA H100 NVL": 400, "NVIDIA H100 PCIe": 350, "NVIDIA H100 80GB HBM3": 700, "NVIDIA GeForce RTX 4090": 450,
+               "NVIDIA GeForce RTX 5090": 575, "NVIDIA L40S": 350, "NVIDIA RTX A6000": 300, "NVIDIA A40": 300}
+
+
 def prompt_median(folder: str, load: str):
     """Prompt tokens as the engine counted them (document + instruction + the model's chat template), median per load."""
     p = sorted(r["prompt"] for r in map(json.loads, open(os.path.join(folder, "raw", "requests.jsonl")))
@@ -53,6 +59,9 @@ def entries(folder: str, base_url: str) -> list[dict]:
         pl = (env.get("gpu") or {}).get("power_limit_w")
         if pl:
             e["power_limit_w"] = pl
+            mx = MAX_POWER_W.get(R["gpu"])
+            if mx and pl < mx - 1:
+                e["note"] += f"; power limit {pl:.0f} W, below this GPU's {mx} W maximum"
         out.append(e)
     return out
 
