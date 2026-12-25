@@ -199,9 +199,16 @@ def gpu_info(gpu: int) -> dict:
         q = subprocess.run(["nvidia-smi", "-i", str(gpu), "--query-gpu=name,memory.total,driver_version",
                             "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=20).stdout.strip()
         name, mem, drv = [x.strip() for x in q.split(",")[:3]]
-        return {"name": name, "memory_gib": round(float(mem) / 1024, 1), "driver": drv}
+        g = {"name": name, "memory_gib": round(float(mem) / 1024, 1), "driver": drv}
     except Exception:  # noqa: BLE001
         return {"name": None, "memory_gib": None, "driver": None}
+    try:  # the power limit in force (it changes J/token; some clouds cap a GPU below its maximum)
+        pl = subprocess.run(["nvidia-smi", "-i", str(gpu), "--query-gpu=power.limit", "--format=csv,noheader,nounits"],
+                            capture_output=True, text=True, timeout=20).stdout.strip()
+        g["power_limit_w"] = round(float(pl), 1)
+    except Exception:  # noqa: BLE001
+        pass
+    return g
 
 
 def pick_model(mem_gib: float | None) -> str:

@@ -1,0 +1,66 @@
+{
+ "method_version": "1",
+ "gpu": "NVIDIA H100 NVL",
+ "driver": "595.112.07",
+ "model": "Qwen/Qwen3-0.6B",
+ "precision": "bf16",
+ "engine": "vLLM 0.33.0",
+ "input_tokens": 512,
+ "output_tokens": 256,
+ "loads": {
+  "single": {
+   "concurrency": 1,
+   "requests": 20
+  },
+  "batch16": {
+   "concurrency": 16,
+   "requests": 160
+  }
+ },
+ "windows": {
+  "single": [
+   1798160135.8649025,
+   1798160145.8930345
+  ],
+  "batch16": [
+   1798160151.143252,
+   1798160159.4304237
+  ]
+ },
+ "idle": [
+  1798160105.3646533,
+  1798160135.6148202
+ ],
+ "idle_w": 89.15,
+ "results": {
+  "single": {
+   "requests": 20,
+   "failed": 0,
+   "output_tokens": 5120,
+   "window_s": 10.028,
+   "gpu_j": 1680.22,
+   "j_per_token": 0.32817,
+   "j_per_token_above_idle": 0.15355,
+   "tokens_per_s": 510.56,
+   "avg_w": 167.6,
+   "ttft_p50_s": 0.0226
+  },
+  "batch16": {
+   "requests": 160,
+   "failed": 0,
+   "output_tokens": 40960,
+   "window_s": 8.287,
+   "gpu_j": 1790.92,
+   "j_per_token": 0.04372,
+   "j_per_token_above_idle": 0.02569,
+   "tokens_per_s": 4942.58,
+   "avg_w": 216.1,
+   "ttft_p50_s": 0.098
+  }
+ },
+ "joules": "0.8.3",
+ "meter": "nvml counter",
+ "submitter": "WattOps",
+ "date": "2026-12-25",
+ "credit_ok": true
+}
