@@ -1,0 +1,12 @@
+The WattOps energy table data is licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/ (full legal code: https://creativecommons.org/licenses/by/4.0/legalcode)
+
+Covered: the data in this folder, that is energy-table.json and every rows/*/ folder (row.json and raw/, the measured
+samples and request logs).
+Not covered: the code (tools/ and the rest of this repository) stays under the MIT licence in ../LICENSE.
+
+You may share and adapt the data for any purpose, including commercially, if you give credit:
+  "WattOps energy table, https://wattops.dev/energy-table (CC BY 4.0)"
+and say if you changed it.
+
+Copyright (c) 2026 PHENEX TECHNOLOGIES INC. (WattOps)
