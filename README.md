@@ -470,6 +470,11 @@ slices (MIG measures the whole GPU). On AMD, `HIP_VISIBLE_DEVICES` / `ROCR_VISIB
 
 The first time a command finishes in a terminal, joules asks once: *Send anonymous usage counts to help improve joules? [y/N]*. Enter means no, and nothing is sent. With yes, once a day it sends a random ID made on your computer, the joules version, the OS, the GPU maker and how many commands ran. Never commands, arguments, paths, files, host or user names, results or your key. It never asks or sends in CI, with `DO_NOT_TRACK=1` or `JOULES_TELEMETRY=0`, or outside a terminal (pipes, notebooks, services). `joules telemetry` shows the exact record; `joules telemetry off` stops it.
 
+## Releases
+
+This repository is joules' only source. A tag `joules-vX.Y.Z` on `main` (matching `__version__`) runs the tests and
+publishes to PyPI as `landauer-gap` (`.github/workflows/publish.yml`, PyPI trusted publishing).
+
 ## Tests
 
 ```bash
@@ -480,8 +485,3 @@ The real sysfs layouts are rebuilt in a temporary directory (including counter w
 NVML binding runs against a compiled stand-in for `libnvidia-ml.so.1`, and model servers are
 local HTTP stand-ins. `JOULES_SIMULATE="gpu:H100:650,cpu:package 0:80"` runs everything on
 constant simulated power for demos; results are always labelled SIMULATED.
-
-## Releases
-
-This repository is joules' only source. A tag `joules-vX.Y.Z` on `main` (matching `__version__`) runs the tests and
-publishes to PyPI as `landauer-gap` (`.github/workflows/publish.yml`, PyPI trusted publishing).
