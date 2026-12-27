@@ -480,3 +480,8 @@ The real sysfs layouts are rebuilt in a temporary directory (including counter w
 NVML binding runs against a compiled stand-in for `libnvidia-ml.so.1`, and model servers are
 local HTTP stand-ins. `JOULES_SIMULATE="gpu:H100:650,cpu:package 0:80"` runs everything on
 constant simulated power for demos; results are always labelled SIMULATED.
+
+## Licence
+
+joules (the code) is MIT: see `LICENSE`. The energy table data in `table/` (`energy-table.json` and `rows/`) is
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): see `table/LICENSE-DATA`.
