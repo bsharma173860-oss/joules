@@ -480,3 +480,8 @@ The real sysfs layouts are rebuilt in a temporary directory (including counter w
 NVML binding runs against a compiled stand-in for `libnvidia-ml.so.1`, and model servers are
 local HTTP stand-ins. `JOULES_SIMULATE="gpu:H100:650,cpu:package 0:80"` runs everything on
 constant simulated power for demos; results are always labelled SIMULATED.
+
+## Releases
+
+This repository is joules' only source. A tag `joules-vX.Y.Z` on `main` (matching `__version__`) runs the tests and
+publishes to PyPI as `landauer-gap` (`.github/workflows/publish.yml`, PyPI trusted publishing).
