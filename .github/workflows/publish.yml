@@ -1,0 +1,43 @@
+# Publishes joules to PyPI as landauer-gap, from this repository, when a tag like joules-v0.8.4 is pushed, or when
+# started by hand (Actions → publish → Run workflow) on main. The tag must match __version__ in src/joules/__init__.py.
+# Uses PyPI trusted publishing (no token is stored): on pypi.org, project landauer-gap has a trusted publisher with
+# owner bsharma173860-oss, repository joules, workflow publish.yml, environment pypi.
+name: publish
+on:
+  push:
+    tags: ["joules-v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.12"]
+    # The official full Python image (git, curl and gcc, which the tests use): ubuntu-latest no longer offers 3.9.
+    container: python:${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: PYTHONPATH=src python -m unittest discover -s tests -v
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write   # trusted publishing: PyPI checks this workflow's identity, no password or token
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the tag matches the package version
+        if: github.ref_type == 'tag'
+        run: |
+          v=$(python -c "import re;print(re.search(r'__version__ = \"(.+)\"', open('src/joules/__init__.py').read()).group(1))")
+          test "joules-v$v" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match version $v"; exit 1; }
+      - name: Build
+        run: python -m pip install build && python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
